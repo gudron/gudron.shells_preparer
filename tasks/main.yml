@@ -1,9 +1,9 @@
 ---
-- name: Include OS-specific variables.
-  include_vars: "{{ ansible_distribution }}.yml"
+- name: Include OS-specific variables
+  ansible.builtin.include_vars: '{{ ansible_distribution }}.yml'
 
-- name: Inlcude tasks
-  include_tasks: "{{ task_name }}"
+- name: Include shell preparation tasks
+  ansible.builtin.include_tasks: '{{ task_name }}'
   loop:
     - prepare.yml
   loop_control:

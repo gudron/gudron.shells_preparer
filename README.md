@@ -54,7 +54,7 @@ Example Playbook
         - name: gudron.shells_preparer
           vars: 
             to_prepare:
-              - name: exmaple_user
+              - name: example_user
                 shell: /bin/zsh
                 shell_params:
                   ZSH_THEME: agnoster
