@@ -1,0 +1,6 @@
+---
+# The role checkout directory (gudron.shells_preparer) contains a dot and
+# cannot be renamed: it is the Galaxy role name. The role-name rule does not
+# allow dots in directory names, so it is skipped here.
+skip_list:
+  - role-name
