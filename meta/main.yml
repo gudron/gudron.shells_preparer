@@ -6,20 +6,18 @@ galaxy_info:
 
   min_ansible_version: '2.15'
 
+  namespace: gudron
+  role_name: shells_preparer
+
   platforms:
     - name: Ubuntu
       versions:
         - resolute
-        - bionic
-        - xenial
+        - noble
     - name: Debian
       versions:
         - trixie
-        - stretch
-        - jessie
-    - name: Alpine
-      versions:
-        - all
+        - bookworm
 
   galaxy_tags:
     - shell
