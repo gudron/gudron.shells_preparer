@@ -1,54 +1,72 @@
 ---
-- name: Download oh-my-zsh
-  get_url:
-    url: https://raw.githubusercontent.com/robbyrussell/oh-my-zsh/master/tools/install.sh
-    dest: /tmp/install.sh
-
-- name: Remove old .oh-my-zsh
-  file:
-    state: absent
-    path: "/home/{{ user }}/.oh-my-zsh"
+# The stat check makes the oh-my-zsh installation idempotent: when the
+# ~/.oh-my-zsh directory of the target user already exists, download,
+# installation and cleanup tasks are skipped.
+- name: Check whether oh-my-zsh is already installed
+  ansible.builtin.stat:
+    path: '/home/{{ user }}/.oh-my-zsh'
+  register: oh_my_zsh_home
 
 - name: Install oh-my-zsh
-  script: /tmp/install.sh
-  vars:
-    ansible_become: true
-    ansible_become_user: "{{ user }}"
-    ansible_become_method: "sudo"
+  when: not oh_my_zsh_home.stat.exists
+  block:
+    - name: Create temporary file for the oh-my-zsh installer
+      ansible.builtin.tempfile:
+        prefix: oh-my-zsh-install-
+        state: file
+        suffix: .sh
+      register: oh_my_zsh_installer
 
-- name: Remove old .oh-my-zsh
-  file:
+    - name: Download oh-my-zsh installer
+      ansible.builtin.get_url:
+        dest: '{{ oh_my_zsh_installer.path }}'
+        force: true
+        mode: '0755'
+        url: 'https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh'
+
+    - name: Run oh-my-zsh installer
+      ansible.builtin.script: '{{ oh_my_zsh_installer.path }}'
+      become: true
+      become_user: '{{ user }}'
+  always:
+    - name: Remove oh-my-zsh installer
+      ansible.builtin.file:
+        path: '{{ oh_my_zsh_installer.path }}'
+        state: absent
+      when: oh_my_zsh_installer.path is defined
+
+- name: Create zsh config directory
+  ansible.builtin.file:
+    mode: '0755'
+    path: '/home/{{ user }}/.config/zsh/'
     state: directory
-    recurse: yes
-    path: "/home/{{ user }}/.config/zsh/"
 
 - name: Create zshrc settings file
-  template:
-    src: "templates/shellrc.main.j2"
-    dest: "/home/{{ user }}/.config/zsh/main.sh"
-    mode: "0600"
+  ansible.builtin.template:
+    dest: '/home/{{ user }}/.config/zsh/main.sh'
+    mode: '0600'
+    src: 'templates/shellrc.main.j2'
 
+# marker_begin/marker_end are kept unchanged for backward compatibility
+# with blocks already inserted into user zshrc files; when both are set
+# explicitly, the marker parameter is ignored by blockinfile, so it is
+# intentionally omitted.
 - name: Add include zsh settings file in zshrc file
-  blockinfile:
-    insertafter: "plugins="
+  ansible.builtin.blockinfile:
+    backup: true
     content: "{{ lookup('template', 'templates/shellrc_include_block.j2') }}"
-    dest: "/home/{{ user }}/.zshrc"
+    dest: '/home/{{ user }}/.zshrc'
+    insertafter: 'plugins='
+    marker_begin: '# BEGIN ZSH SETTINGS CONFIG'
+    marker_end: '# END ZSH SETTINGS CONFIG'
     state: present
-    marker: "# ANSIBLE MAGED BLOCK {mark}"
-    marker_begin: "# BEGIN ZSH SETTINGS CONFIG"
-    marker_end: "# END ZSH SETTINGS CONFIG"
-    backup: yes
 
 - name: Install fonts
-  action:
-    module: "{{ package_module }}"
-    name: "{{ font.value }}"
+  ansible.builtin.action:
+    module: '{{ package_module }}'
+    name: '{{ font.value }}'
     state: present
-  loop: "{{ fonts | dict2items }}"
+  become: true
+  loop: '{{ fonts | dict2items }}'
   loop_control:
     loop_var: font
-  become: true
-  become_user: "gudron"
-  become_method: "sudo"
-  vars:
-    ansible_become: true
