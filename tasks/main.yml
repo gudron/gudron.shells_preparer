@@ -1,6 +1,6 @@
 ---
 - name: Include OS-specific variables
-  ansible.builtin.include_vars: '{{ ansible_distribution }}.yml'
+  ansible.builtin.include_vars: "{{ ansible_facts['distribution'] }}.yml"
 
 - name: Include shell preparation tasks
   ansible.builtin.include_tasks: '{{ task_name }}'
