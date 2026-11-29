@@ -3,6 +3,20 @@ gudron.shells_preparer
 
 Ansible role for preprare user shell environment
 
+Supported Platforms
+-------------------
+
+The role is tested and declared for the following platforms:
+
+  * Ubuntu 26.04 (resolute)
+  * Ubuntu 24.04 (noble)
+  * Debian 13 (trixie)
+  * Debian 12 (bookworm)
+
+Legacy platforms (Ubuntu 16.04/18.04, Debian 8/9, Alpine 3.11) are no
+longer declared as supported: they are EOL and are not covered by the
+molecule test scenario anymore.
+
 Role Variables
 --------------
 
@@ -61,6 +75,26 @@ Example Playbook
                 plugins:
                   - git
                   - docker-compose
+
+Running Tests
+-------------
+
+The role has a molecule test scenario (`molecule/default`) that checks the
+role on the supported platforms using docker containers.
+
+Requirements:
+
+  * running docker daemon
+  * `molecule` with the docker driver (`molecule-plugins[docker]`)
+  * containers must have network access (the role downloads the oh-my-zsh
+    installer and installs packages via apt)
+
+Run the full test sequence (create, converge, idempotence, verify, destroy)
+from the role root:
+
+```bash
+molecule test
+```
 
 License
 -------
