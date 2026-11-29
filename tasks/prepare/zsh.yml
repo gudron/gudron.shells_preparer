@@ -24,10 +24,16 @@
         mode: '0755'
         url: 'https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh'
 
+    # The installer script is downloaded to the remote host, so it must be
+    # executed there too (the script module would look for the file on the
+    # controller). An explicit bash interpreter is used instead of relying
+    # on the shebang of the downloaded file.
     - name: Run oh-my-zsh installer
-      ansible.builtin.script: '{{ oh_my_zsh_installer.path }}'
+      ansible.builtin.command:
+        cmd: 'bash {{ oh_my_zsh_installer.path }}'
       become: true
       become_user: '{{ user }}'
+      changed_when: true
   always:
     - name: Remove oh-my-zsh installer
       ansible.builtin.file:
