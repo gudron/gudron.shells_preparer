@@ -61,9 +61,10 @@
     marker_end: '# END ZSH SETTINGS CONFIG'
     state: present
 
+# The generic package module dispatches to the native package manager of the
+# target distribution (apt, apk, dnf, ...).
 - name: Install fonts
-  ansible.builtin.action:
-    module: '{{ package_module }}'
+  ansible.builtin.package:
     name: '{{ font.value }}'
     state: present
   become: true
