@@ -41,16 +41,32 @@
         state: absent
       when: oh_my_zsh_installer.path is defined
 
+# The parent config directory is created as a separate task with an explicit
+# owner/group: recursive directory creation via a single task would leave
+# ~/.config owned by root when the role runs with become, while a recursive
+# chown of an existing ~/.config could break permissions set by other tools.
+- name: Create user config directory
+  ansible.builtin.file:
+    group: '{{ user }}'
+    mode: '0755'
+    owner: '{{ user }}'
+    path: '/home/{{ user }}/.config'
+    state: directory
+
 - name: Create zsh config directory
   ansible.builtin.file:
+    group: '{{ user }}'
     mode: '0755'
+    owner: '{{ user }}'
     path: '/home/{{ user }}/.config/zsh/'
     state: directory
 
 - name: Create zshrc settings file
   ansible.builtin.template:
     dest: '/home/{{ user }}/.config/zsh/main.sh'
+    group: '{{ user }}'
     mode: '0600'
+    owner: '{{ user }}'
     src: 'templates/shellrc.main.j2'
 
 # marker_begin/marker_end are kept unchanged for backward compatibility
