@@ -1,0 +1,25 @@
+---
+- name: Prepare test platforms
+  hosts: all
+  gather_facts: true
+  tasks:
+    # The oh-my-zsh installer requires zsh and git on the target host; sudo
+    # is needed for become delegation to the target user.
+    - name: Install zsh and supporting packages
+      ansible.builtin.apt:
+        name:
+          - git
+          - sudo
+          - zsh
+        state: present
+        update_cache: true
+      become: true
+
+    - name: Create test user
+      ansible.builtin.user:
+        create_home: true
+        home: /home/testuser
+        name: testuser
+        shell: /bin/zsh
+        state: present
+      become: true

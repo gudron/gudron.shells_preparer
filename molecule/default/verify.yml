@@ -1,0 +1,78 @@
+---
+- name: Verify test platforms
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check oh-my-zsh installation directory
+      ansible.builtin.stat:
+        path: /home/testuser/.oh-my-zsh
+      register: oh_my_zsh_home
+
+    - name: Assert oh-my-zsh is installed for the test user
+      ansible.builtin.assert:
+        fail_msg: 'oh-my-zsh is not installed in /home/testuser/.oh-my-zsh'
+        that:
+          - oh_my_zsh_home.stat.exists
+          - oh_my_zsh_home.stat.isdir
+          - oh_my_zsh_home.stat.pw_name == 'testuser'
+
+    - name: Check zsh config directory ownership
+      ansible.builtin.stat:
+        path: /home/testuser/.config/zsh
+      register: zsh_config_dir
+
+    - name: Assert zsh config directory is owned by the test user
+      ansible.builtin.assert:
+        fail_msg: 'zsh config directory is not owned by testuser'
+        that:
+          - zsh_config_dir.stat.exists
+          - zsh_config_dir.stat.isdir
+          - zsh_config_dir.stat.pw_name == 'testuser'
+
+    - name: Read zsh main.sh settings file
+      ansible.builtin.slurp:
+        src: /home/testuser/.config/zsh/main.sh
+      register: zsh_main_settings
+
+    - name: Assert zsh main.sh contains shell parameters and plugins
+      ansible.builtin.assert:
+        fail_msg: 'zsh main.sh does not contain the expected settings'
+        that:
+          - '"ZSH_THEME=agnoster" in zsh_main_settings.content | b64decode'
+          - '"DISABLE_AUTO_UPDATE=true" in zsh_main_settings.content | b64decode'
+          - '"plugins=(git docker)" in zsh_main_settings.content | b64decode'
+
+    - name: Check zsh main.sh settings file ownership
+      ansible.builtin.stat:
+        path: /home/testuser/.config/zsh/main.sh
+      register: zsh_main_settings_file
+
+    - name: Assert zsh main.sh is owned by the test user
+      ansible.builtin.assert:
+        fail_msg: 'zsh main.sh is not owned by testuser'
+        that:
+          - zsh_main_settings_file.stat.exists
+          - zsh_main_settings_file.stat.isreg
+          - zsh_main_settings_file.stat.pw_name == 'testuser'
+
+    - name: Read zshrc file
+      ansible.builtin.slurp:
+        src: /home/testuser/.zshrc
+      register: zshrc_file
+
+    - name: Assert zshrc contains the settings include block
+      ansible.builtin.assert:
+        fail_msg: 'zshrc does not contain the settings include block'
+        that:
+          - '"# BEGIN ZSH SETTINGS CONFIG" in zshrc_file.content | b64decode'
+          - '"# END ZSH SETTINGS CONFIG" in zshrc_file.content | b64decode'
+
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+
+    - name: Assert powerline fonts are installed
+      ansible.builtin.assert:
+        fail_msg: 'fonts-powerline package is not installed'
+        that:
+          - '"fonts-powerline" in ansible_facts.packages'

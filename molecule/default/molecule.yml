@@ -1,0 +1,24 @@
+---
+driver:
+  name: docker
+platforms:
+  - command: sleep infinity
+    image: geerlingguy/docker-ubuntu2604-ansible:latest
+    name: ubuntu2604
+    pre_build_image: true
+  - command: sleep infinity
+    image: geerlingguy/docker-ubuntu2404-ansible:latest
+    name: ubuntu2404
+    pre_build_image: true
+  - command: sleep infinity
+    image: geerlingguy/docker-debian13-ansible:latest
+    name: debian13
+    pre_build_image: true
+  - command: sleep infinity
+    image: geerlingguy/docker-debian12-ansible:latest
+    name: debian12
+    pre_build_image: true
+provisioner:
+  name: ansible
+verifier:
+  name: ansible

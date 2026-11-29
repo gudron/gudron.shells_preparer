@@ -1,0 +1,19 @@
+---
+# The role installs system packages and manages files in user home
+# directories, so the whole play runs as root.
+- name: Converge test platforms
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    to_prepare:
+      - name: testuser
+        shell: /bin/zsh
+        shell_params:
+          DISABLE_AUTO_UPDATE: 'true'
+          ZSH_THEME: agnoster
+        plugins:
+          - git
+          - docker
+  roles:
+    - role: gudron.shells_preparer
