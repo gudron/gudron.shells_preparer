@@ -124,3 +124,92 @@
         fail_msg: 'fishtestuser login shell is not /usr/bin/fish'
         that:
           - ansible_facts.getent_passwd['fishtestuser'][5] == '/usr/bin/fish'
+
+    - name: Check environment banner script
+      ansible.builtin.stat:
+        path: /etc/profile.d/env-sticky-bar.sh
+      register: env_banner_script
+
+    - name: Assert environment banner script is deployed with root ownership
+      ansible.builtin.assert:
+        fail_msg: 'environment banner script is missing or not owned by root'
+        that:
+          - env_banner_script.stat.exists
+          - env_banner_script.stat.isreg
+          - env_banner_script.stat.pw_name == 'root'
+          - env_banner_script.stat.mode == '0644'
+
+    - name: Read environment banner script
+      ansible.builtin.slurp:
+        src: /etc/profile.d/env-sticky-bar.sh
+      register: env_banner_script_file
+
+    # The script source keeps escape sequences as literal backslash-octal
+    # text (printf expands them at runtime), so the assertions below match
+    # double-backslash Jinja2 literals.
+    - name: Assert environment banner script implements the sticky bar mechanism
+      vars:
+        env_banner_script_text: '{{ env_banner_script_file.content | b64decode }}'
+      ansible.builtin.assert:
+        fail_msg: 'environment banner script misses required mechanisms'
+        that:
+          - '"draw_env_bar()" in env_banner_script_text'
+          - '"case $- in" in env_banner_script_text'
+          - '"trap draw_env_bar WINCH" in env_banner_script_text'
+          - '''\\033[2;'' in env_banner_script_text'
+          - '''\\033[K'' in env_banner_script_text'
+          - '''\\033[r'' in env_banner_script_text'
+
+    - name: Read /etc/profile
+      ansible.builtin.slurp:
+        src: /etc/profile
+      register: etc_profile_file
+
+    - name: Assert /etc/profile exports ENV for interactive dash and ash sessions
+      vars:
+        etc_profile_text: '{{ etc_profile_file.content | b64decode }}'
+      ansible.builtin.assert:
+        fail_msg: '/etc/profile does not export ENV=/etc/shinit'
+        that:
+          - '"# BEGIN ANSIBLE MANAGED ENV STICKY BAR" in etc_profile_text'
+          - '"# END ANSIBLE MANAGED ENV STICKY BAR" in etc_profile_text'
+          - '''export ENV="/etc/shinit"'' in etc_profile_text'
+
+    - name: Check shinit file
+      ansible.builtin.stat:
+        path: /etc/shinit
+      register: shinit_file
+
+    - name: Assert shinit file exists and is owned by root
+      ansible.builtin.assert:
+        fail_msg: 'shinit file is missing or not owned by root'
+        that:
+          - shinit_file.stat.exists
+          - shinit_file.stat.isreg
+          - shinit_file.stat.pw_name == 'root'
+
+    - name: Validate banner script syntax with dash
+      ansible.builtin.command:
+        cmd: dash -n /etc/profile.d/env-sticky-bar.sh
+      changed_when: false
+      failed_when: env_banner_dash_syntax.rc != 0
+      register: env_banner_dash_syntax
+
+    # bash is started as an interactive login shell so it sources /etc/profile
+    # and the banner script; the captured output must contain the DECSTBM
+    # sequence of the banner (a real escape byte at runtime, hence the
+    # single-backslash Jinja2 literal).
+    - name: Run interactive bash login session smoke check
+      ansible.builtin.command:
+        cmd: bash -lic 'echo BANNER_SMOKE_OK'
+      changed_when: false
+      environment:
+        TERM: xterm
+      register: env_banner_smoke
+
+    - name: Assert interactive bash session draws the banner
+      ansible.builtin.assert:
+        fail_msg: 'interactive bash session did not draw the environment banner'
+        that:
+          - '"BANNER_SMOKE_OK" in env_banner_smoke.stdout'
+          - '''\033[2;'' in env_banner_smoke.stdout'

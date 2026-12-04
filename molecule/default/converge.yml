@@ -6,6 +6,9 @@
   become: true
   gather_facts: true
   vars:
+    # Enable the sticky environment banner so the verifier can check the
+    # deployed artifacts.
+    shells_env_banner_enabled: true
     to_prepare:
       - name: testuser
         shell: /bin/zsh
