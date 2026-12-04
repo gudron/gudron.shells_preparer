@@ -4,10 +4,13 @@
   gather_facts: true
   tasks:
     # The oh-my-zsh installer requires zsh and git on the target host; sudo
-    # is needed for become delegation to the target user.
-    - name: Install zsh and supporting packages
+    # is needed for become delegation to the target user. The fish package
+    # is installed so the role can assign it as the login shell of the
+    # second test user (the role itself installs no packages).
+    - name: Install zsh, fish and supporting packages
       ansible.builtin.apt:
         name:
+          - fish
           - git
           - sudo
           - zsh
@@ -21,5 +24,14 @@
         home: /home/testuser
         name: testuser
         shell: /bin/zsh
+        state: present
+      become: true
+
+    - name: Create fish test user
+      ansible.builtin.user:
+        create_home: true
+        home: /home/fishtestuser
+        name: fishtestuser
+        shell: /usr/bin/fish
         state: present
       become: true

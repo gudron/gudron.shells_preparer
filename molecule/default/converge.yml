@@ -15,5 +15,9 @@
         plugins:
           - git
           - docker
+      - name: fishtestuser
+        shell: /usr/bin/fish
+        shell_params:
+          EDITOR: vim
   roles:
     - role: gudron.shells_preparer

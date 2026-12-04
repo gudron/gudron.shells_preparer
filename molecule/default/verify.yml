@@ -76,3 +76,51 @@
         fail_msg: 'fonts-powerline package is not installed'
         that:
           - '"fonts-powerline" in ansible_facts.packages'
+
+    - name: Check fish config directory ownership
+      ansible.builtin.stat:
+        path: /home/fishtestuser/.config/fish
+      register: fish_config_dir
+
+    - name: Assert fish config directory is owned by the fish test user
+      ansible.builtin.assert:
+        fail_msg: 'fish config directory is not owned by fishtestuser'
+        that:
+          - fish_config_dir.stat.exists
+          - fish_config_dir.stat.isdir
+          - fish_config_dir.stat.pw_name == 'fishtestuser'
+
+    - name: Read fish config.fish settings file
+      ansible.builtin.slurp:
+        src: /home/fishtestuser/.config/fish/config.fish
+      register: fish_config_settings
+
+    - name: Assert fish config.fish contains shell parameters
+      ansible.builtin.assert:
+        fail_msg: 'fish config.fish does not contain the expected settings'
+        that:
+          - '"set -gx EDITOR vim" in fish_config_settings.content | b64decode'
+
+    - name: Check fish config.fish settings file ownership
+      ansible.builtin.stat:
+        path: /home/fishtestuser/.config/fish/config.fish
+      register: fish_config_settings_file
+
+    - name: Assert fish config.fish is owned by the fish test user
+      ansible.builtin.assert:
+        fail_msg: 'fish config.fish is not owned by fishtestuser'
+        that:
+          - fish_config_settings_file.stat.exists
+          - fish_config_settings_file.stat.isreg
+          - fish_config_settings_file.stat.pw_name == 'fishtestuser'
+
+    - name: Get fish test user passwd entry
+      ansible.builtin.getent:
+        database: passwd
+        key: fishtestuser
+
+    - name: Assert fish test user login shell is fish
+      ansible.builtin.assert:
+        fail_msg: 'fishtestuser login shell is not /usr/bin/fish'
+        that:
+          - ansible_facts.getent_passwd['fishtestuser'][5] == '/usr/bin/fish'
