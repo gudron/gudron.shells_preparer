@@ -1,0 +1,38 @@
+---
+# The parent config directory is created as a separate task with an explicit
+# owner/group: recursive directory creation via a single task would leave
+# ~/.config owned by root when the role runs with become, while a recursive
+# chown of an existing ~/.config could break permissions set by other tools.
+- name: Create user config directory
+  ansible.builtin.file:
+    group: '{{ user }}'
+    mode: '0755'
+    owner: '{{ user }}'
+    path: '/home/{{ user }}/.config'
+    state: directory
+
+- name: Create fish config directory
+  ansible.builtin.file:
+    group: '{{ user }}'
+    mode: '0755'
+    owner: '{{ user }}'
+    path: '/home/{{ user }}/.config/fish'
+    state: directory
+
+- name: Create fish config.fish settings file
+  ansible.builtin.template:
+    dest: '/home/{{ user }}/.config/fish/config.fish'
+    group: '{{ user }}'
+    mode: '0600'
+    owner: '{{ user }}'
+    src: 'templates/fish.config.fish.j2'
+
+# The role does not install the fish package: the binary is expected to be
+# preinstalled and registered in /etc/shells by the time the login shell is
+# assigned here.
+- name: Set fish as the user login shell
+  ansible.builtin.user:
+    name: '{{ user }}'
+    shell: '{{ shell_path }}'
+    state: present
+  become: true
