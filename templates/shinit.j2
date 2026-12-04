@@ -1,0 +1,8 @@
+# Sourced by interactive non-login dash/ash sessions via the ENV variable
+# (exported from /etc/profile). Loads the environment banner drawing function
+# from the system profile.d script when it is not defined yet.
+if ! command -v draw_env_bar >/dev/null 2>&1; then
+  if [ -f /etc/profile.d/env-sticky-bar.sh ]; then
+    . /etc/profile.d/env-sticky-bar.sh
+  fi
+fi

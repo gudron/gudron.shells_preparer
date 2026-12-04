@@ -1,0 +1,5 @@
+# Sticky environment banner for ash. The mechanism is strict POSIX sh and is
+# shared across all supported shells via the common fragment, so the rendered
+# script is identical for every shell; shell-specific adjustments, when
+# needed, belong to this per-shell template.
+{% include 'env_banner/draw_env_bar.sh.j2' %}

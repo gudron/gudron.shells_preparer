@@ -1,0 +1,62 @@
+---
+# System-wide sticky environment banner. The POSIX script deployed to
+# /etc/profile.d is sourced by login shells (bash, zsh, dash, ash); the ENV
+# export makes interactive non-login dash/ash sessions source /etc/shinit.
+# Non-interactive sessions are not affected: the script starts with an
+# interactive-session guard. When the feature is disabled, every artifact is
+# removed so that switching it off rolls the system back.
+- name: Deploy environment banner script
+  ansible.builtin.template:
+    dest: /etc/profile.d/env-sticky-bar.sh
+    group: root
+    mode: '0644'
+    owner: root
+    src: 'templates/env_banner/banner.bash.j2'
+  become: true
+  when: shells_env_banner_enabled | bool
+
+- name: Remove environment banner script
+  ansible.builtin.file:
+    path: /etc/profile.d/env-sticky-bar.sh
+    state: absent
+  become: true
+  when: not shells_env_banner_enabled | bool
+
+# ENV is read only by interactive POSIX sh shells (dash, ash); bash and zsh
+# ignore it, so the export does not affect their sessions.
+- name: Export ENV for interactive dash and ash sessions
+  ansible.builtin.blockinfile:
+    backup: true
+    block: 'export ENV="/etc/shinit"'
+    dest: /etc/profile
+    marker_begin: '# BEGIN ANSIBLE MANAGED ENV STICKY BAR'
+    marker_end: '# END ANSIBLE MANAGED ENV STICKY BAR'
+    state: present
+  become: true
+  when: shells_env_banner_enabled | bool
+
+- name: Remove ENV export for interactive dash and ash sessions
+  ansible.builtin.blockinfile:
+    dest: /etc/profile
+    marker_begin: '# BEGIN ANSIBLE MANAGED ENV STICKY BAR'
+    marker_end: '# END ANSIBLE MANAGED ENV STICKY BAR'
+    state: absent
+  become: true
+  when: not shells_env_banner_enabled | bool
+
+- name: Create shinit file for interactive non-login dash and ash sessions
+  ansible.builtin.template:
+    dest: /etc/shinit
+    group: root
+    mode: '0644'
+    owner: root
+    src: 'templates/shinit.j2'
+  become: true
+  when: shells_env_banner_enabled | bool
+
+- name: Remove shinit file for interactive non-login dash and ash sessions
+  ansible.builtin.file:
+    path: /etc/shinit
+    state: absent
+  become: true
+  when: not shells_env_banner_enabled | bool

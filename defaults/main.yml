@@ -1,4 +1,22 @@
 ---
+# ANSI background color code of the environment banner bar: 41 - red,
+# 42 - green, 43 - yellow.
+shells_env_banner_bg_color: '41'
+
+# Deploy the sticky environment banner mechanism: the POSIX drawing script
+# in /etc/profile.d, the ENV export block in /etc/profile and the /etc/shinit
+# file. When disabled, the role removes all these artifacts.
+shells_env_banner_enabled: false
+
+# Banner line template. Jinja2 expressions (e.g. the shells_env_name
+# reference below) are rendered on the Ansible controller, while the
+# __HOSTNAME__, __IP__, __USER__ and __SHELL__ placeholders are substituted
+# with runtime values by the deployed script on the target host.
+shells_env_banner_text: ' [!] {{ shells_env_name }} SERVER | HOST: __HOSTNAME__ | IP: __IP__ | USER: __USER__ | SHELL: __SHELL__ '
+
+# Environment name shown in the banner line.
+shells_env_name: 'PRODUCTION'
+
 to_prepare:
   - name: example_user
     shell: /bin/zsh

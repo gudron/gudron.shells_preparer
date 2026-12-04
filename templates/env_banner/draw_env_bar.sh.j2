@@ -1,0 +1,77 @@
+# Sticky environment banner for POSIX shells (bash, zsh, dash, ash). Draws a
+# status bar pinned to the first terminal line via DECSTBM (scroll region)
+# escape sequences. The file is sourced: by login shells through
+# /etc/profile.d and by interactive non-login dash/ash sessions through
+# ENV=/etc/shinit. Strict POSIX sh, no bashisms.
+# Do nothing in non-interactive sessions. return (not exit) is used because
+# the file is sourced; the exit fallback only fires when the file is executed
+# directly.
+case $- in
+  *i*) ;;
+  *) return 0 2>/dev/null || exit 0 ;;
+esac
+
+# Banner settings rendered on the Ansible controller. Jinja2 expressions in
+# the text (e.g. the environment name) are already expanded; the
+# __HOSTNAME__/__IP__/__USER__/__SHELL__ placeholders are substituted with
+# runtime values on the target host by draw_env_bar below.
+env_banner_bg_color='{{ shells_env_banner_bg_color | replace("'", "'\\''") }}'
+env_banner_text='{{ shells_env_banner_text | replace("'", "'\\''") }}'
+
+# Draw the banner on the first terminal line and confine scrolling to the
+# remaining lines so the bar stays pinned while the session scrolls.
+draw_env_bar() {
+  # Number of terminal lines; fall back to LINES or 24 when tput cannot
+  # query the terminal (e.g. no tty).
+  env_banner_lines=$(tput lines 2>/dev/null) || env_banner_lines=''
+  env_banner_lines=${env_banner_lines:-${LINES:-24}}
+
+  env_banner_hostname=$(hostname 2>/dev/null) || env_banner_hostname='unknown'
+  env_banner_user=$(id -un 2>/dev/null) || env_banner_user=${USER:-unknown}
+  env_banner_shell=$(basename "$SHELL" 2>/dev/null) || env_banner_shell='sh'
+  env_banner_shell=${env_banner_shell:-sh}
+
+  # First non-loopback IPv4 address: hostname -I is preferred, ip -4 addr is
+  # the fallback (both forms are available on BusyBox).
+  env_banner_ip=$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -v '^127\.' | head -n 1)
+  if [ -z "$env_banner_ip" ]; then
+    env_banner_ip=$(ip -4 addr show 2>/dev/null | sed -n 's/^ *inet \([0-9][0-9.]*\).*/\1/p' | grep -v '^127\.' | head -n 1)
+  fi
+  env_banner_ip=${env_banner_ip:-unknown}
+
+  # Escape sed replacement metacharacters (&, \, and the | delimiter) in
+  # the runtime values so hostile data (e.g. a crafted $SHELL) cannot break
+  # the substitution or inject replacement operators. The BRE class
+  # [&|\\] matches the three characters; \& in the replacement prefixes the
+  # match with a literal backslash. BusyBox sed compatible.
+  env_banner_hostname=$(printf '%s' "$env_banner_hostname" | sed 's/[&|\\]/\\&/g')
+  env_banner_ip=$(printf '%s' "$env_banner_ip" | sed 's/[&|\\]/\\&/g')
+  env_banner_user=$(printf '%s' "$env_banner_user" | sed 's/[&|\\]/\\&/g')
+  env_banner_shell=$(printf '%s' "$env_banner_shell" | sed 's/[&|\\]/\\&/g')
+
+  env_banner_line=$(printf '%s' "$env_banner_text" | sed \
+    -e "s|__HOSTNAME__|$env_banner_hostname|g" \
+    -e "s|__IP__|$env_banner_ip|g" \
+    -e "s|__USER__|$env_banner_user|g" \
+    -e "s|__SHELL__|$env_banner_shell|g")
+
+  # Save the cursor (DECSC), restrict the scroll region to lines 2..N
+  # (DECSTBM), move to the home position, print the bar with the configured
+  # background and bold white text, fill the rest of the line to the right
+  # edge, reset attributes and restore the cursor (DECRC). \067/\070 are the
+  # octal escapes of '7'/'8' to avoid ambiguous \0337/\0338 parsing.
+  printf '\033\067'
+  printf '\033[2;%sr' "$env_banner_lines"
+  printf '\033[1;1H'
+  printf '\033[%s;1;37m%s\033[K\033[0m' "$env_banner_bg_color" "$env_banner_line"
+  printf '\033\070'
+}
+
+# Redraw the bar on window resize and reset the scroll region on shell exit.
+# The traps are installed in the sourcing shell, which is the intended
+# effect.
+trap draw_env_bar WINCH
+trap 'printf "\033[r"' EXIT
+
+# Initial draw when the file is sourced.
+draw_env_bar

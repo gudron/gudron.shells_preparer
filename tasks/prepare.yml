@@ -12,3 +12,8 @@
     loop_var: to_prepare_shell
   when:
     - to_prepare_shell.shell | basename not in ['true', 'false']
+
+# The banner setup is system-wide, so it is included outside the per-shell
+# loop above.
+- name: Include environment banner setup tasks
+  ansible.builtin.include_tasks: './prepare/env_banner.yml'
