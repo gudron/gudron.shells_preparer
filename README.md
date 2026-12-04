@@ -28,17 +28,45 @@ Role Variables
       The name of the user to configure the shell environment.
 
     * `shell: string` 
-      The name of the shell for the environment will be prepared. 
+      The full path to the shell binary for the environment will be
+      prepared (e.g. `/bin/zsh`, `/usr/bin/fish`).
       
-      Currently supported `zsh`.
+      Currently supported `zsh`, `fish`.
     
     * `shell_params: dict` 
       Dict with shell environment variables.
 
     * `plugins: list` 
-      List of shell plugins will be installed.
+      List of shell plugins will be installed. Supported for `zsh` only;
+      ignored for `fish`.
 
   Full example: [defaults/main.yml](defaults/main.yml).
+
+Supported shells
+----------------
+
+### zsh
+
+The role installs oh-my-zsh for the user and renders the
+`~/.config/zsh/main.sh` settings file (shell parameters and plugins),
+including it into the user `~/.zshrc`.
+
+### fish
+
+The role renders the `~/.config/fish/config.fish` settings file for the
+user: every entry of `shell_params` is rendered as a global exported
+variable in fish syntax:
+
+```fish
+set -gx KEY VALUE
+```
+
+Values are inserted as is (no additional escaping is applied). The role
+assigns the full path from the `shell` field as the user login shell.
+
+The role does not install any packages: the `fish` package is expected to
+be preinstalled and registered in `/etc/shells` (e.g. by the
+`gudron.shells` role). The `plugins` field is not supported for fish.
 
 Instalation
 -----------
