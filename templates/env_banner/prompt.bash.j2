@@ -1,0 +1,39 @@
+# Redraw the environment banner before every interactive bash prompt
+# (including after clear). On Debian/Ubuntu /etc/profile sources
+# /etc/bash.bashrc before /etc/profile.d/*.sh, and interactive non-login
+# bash never reads /etc/profile at all, so this block loads the banner
+# drawing function from the profile.d script itself when it is not defined
+# yet; the script has its own interactive-session guard and is safe to
+# source repeatedly.
+if ! type draw_env_bar >/dev/null 2>&1; then
+  if [ -f /etc/profile.d/env-sticky-bar.sh ]; then
+    . /etc/profile.d/env-sticky-bar.sh
+  fi
+fi
+
+# The function-availability check runs at prompt time (inside the command
+# executed via PROMPT_COMMAND), not at source time, so the hook keeps
+# working regardless of startup file ordering and never produces
+# "command not found" noise when the function is unavailable.
+__env_banner_prompt() {
+  if type draw_env_bar >/dev/null 2>&1; then
+    draw_env_bar
+  fi
+}
+
+# An existing PROMPT_COMMAND value is preserved and no duplicate entries
+# are added. bash 4.x keeps PROMPT_COMMAND as a single string of
+# ';'-separated commands, bash 5.x treats it as an array; both forms are
+# handled, including an unset variable under set -u.
+env_banner_prompt_commands="${PROMPT_COMMAND[*]:-}"
+case " ${env_banner_prompt_commands//;/ } " in
+  *' __env_banner_prompt '*) ;;
+  *)
+    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q '^declare -a'; then
+      PROMPT_COMMAND+=(__env_banner_prompt)
+    else
+      PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__env_banner_prompt"
+    fi
+    ;;
+esac
+unset env_banner_prompt_commands

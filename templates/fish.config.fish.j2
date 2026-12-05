@@ -3,3 +3,83 @@
 {% for shell_param_name, shell_param_value in params.items() %}
 set -gx {{ shell_param_name }} {{ shell_param_value }}
 {% endfor %}
+{% if shells_env_banner_enabled | bool %}
+
+# Sticky environment banner: draw_env_bar is registered as a fish_prompt
+# event handler, so it runs before every prompt (including after clear)
+# alongside the user-defined fish_prompt function without overriding it.
+# The handler body is implemented in native fish syntax rather than by
+# calling the POSIX profile.d script through sh: fish does not source
+# /etc/profile, the POSIX script's interactive-session guard does not
+# trigger when the script is invoked via sh -c, and the native
+# implementation hooks into fish events directly.
+if status is-interactive
+  function draw_env_bar --on-event fish_prompt
+    # Number of terminal lines; fall back to 24 when tput cannot query the
+    # terminal.
+    set -l lines (tput lines 2>/dev/null)
+    if test -z "$lines"
+      set lines 24
+    end
+
+    set -l banner_host (hostname 2>/dev/null)
+    if test -z "$banner_host"
+      set banner_host unknown
+    end
+
+    set -l banner_user (id -un 2>/dev/null)
+    if test -z "$banner_user"
+      set banner_user unknown
+    end
+
+    # First non-loopback IPv4 address: hostname -I is preferred, ip -4 addr
+    # is the fallback.
+    set -l banner_ip (hostname -I 2>/dev/null | tr ' ' '\n' | grep -v '^127\.' | head -n 1)
+    if test -z "$banner_ip"
+      set banner_ip (ip -4 addr show 2>/dev/null | sed -n 's/^ *inet \([0-9][0-9.]*\).*/\1/p' | grep -v '^127\.' | head -n 1)
+    end
+    if test -z "$banner_ip"
+      set banner_ip unknown
+    end
+
+    set -l banner_shell fish
+    if set -q SHELL; and test -n "$SHELL"
+      set banner_shell (basename "$SHELL")
+    end
+
+    # The banner text is rendered on the Ansible controller; the
+    # __HOSTNAME__/__IP__/__USER__/__SHELL__ placeholders are substituted
+    # with runtime values here.
+    set -l banner_line '{{ shells_env_banner_text | replace('\\', '\\\\') | replace("'", "\\'") }}'
+    set banner_line (string replace -a -- '__HOSTNAME__' "$banner_host" "$banner_line")
+    set banner_line (string replace -a -- '__IP__' "$banner_ip" "$banner_line")
+    set banner_line (string replace -a -- '__USER__' "$banner_user" "$banner_line")
+    set banner_line (string replace -a -- '__SHELL__' "$banner_shell" "$banner_line")
+
+    # Save the cursor (DECSC), restrict the scroll region to lines 2..N
+    # (DECSTBM), move to the home position, print the bar with the
+    # configured background and bold white text, fill the rest of the line
+    # to the right edge, reset attributes and restore the cursor (DECRC).
+    # \067/\070 are the octal escapes of '7'/'8' to avoid ambiguous
+    # \0337/\0338 parsing.
+    printf '\033\067'
+    printf '\033[2;%sr' $lines
+    printf '\033[1;1H'
+    printf '\033[{{ shells_env_banner_bg_color }};1;37m%s\033[K\033[0m' "$banner_line"
+    printf '\033\070'
+  end
+
+  # Redraw the banner on terminal resize, mirroring the POSIX script's
+  # trap draw_env_bar WINCH: --on-signal WINCH fires at an idle interactive
+  # prompt on both fish 3.x and 4.x.
+  function draw_env_bar_on_winch --on-signal WINCH
+    draw_env_bar
+  end
+
+  # Reset the scroll region on shell exit so the terminal returns to normal
+  # scrolling.
+  function draw_env_bar_on_exit --on-event fish_exit
+    printf '\033[r'
+  end
+end
+{% endif %}

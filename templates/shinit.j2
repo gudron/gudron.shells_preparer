@@ -6,3 +6,9 @@ if ! command -v draw_env_bar >/dev/null 2>&1; then
     . /etc/profile.d/env-sticky-bar.sh
   fi
 fi
+{% if shells_env_banner_enabled | bool %}
+# dash and ash share this file, so the POSIX prompt integration fragment is
+# included once via the dash per-shell template; the ash per-shell template
+# resolves to the same fragment.
+{% include 'env_banner/prompt.dash.j2' %}
+{% endif %}

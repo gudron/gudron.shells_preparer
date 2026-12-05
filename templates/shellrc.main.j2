@@ -5,3 +5,6 @@
 {% endfor %}
 
 plugins=({{ plugins|join(' ')}})
+{% if shells_env_banner_enabled | bool %}
+{% include 'env_banner/prompt.zsh.j2' %}
+{% endif %}

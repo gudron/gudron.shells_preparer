@@ -1,0 +1,21 @@
+# Redraw the environment banner before every interactive zsh prompt
+# (including after clear). Debian/Ubuntu zsh never sources /etc/profile, so
+# this fragment loads the banner drawing function from the profile.d script
+# itself when it is not defined yet; the script has its own
+# interactive-session guard, is zsh-compatible, and is sourced only once
+# because the function definition doubles as the re-source guard.
+if (( ! $+functions[draw_env_bar] )); then
+  if [[ -f /etc/profile.d/env-sticky-bar.sh ]]; then
+    source /etc/profile.d/env-sticky-bar.sh
+  fi
+fi
+
+# precmd_functions is the standard zsh hook array also used by oh-my-zsh
+# and Powerlevel10k, so appending a single element does not conflict with
+# their own precmd hooks. The element is added only once, keeping the
+# integration idempotent when this file is sourced again.
+if (( $+functions[draw_env_bar] )); then
+  if (( ! ${precmd_functions[(Ie)draw_env_bar]:-0} )); then
+    precmd_functions+=(draw_env_bar)
+  fi
+fi

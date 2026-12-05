@@ -22,6 +22,32 @@
   become: true
   when: not shells_env_banner_enabled | bool
 
+# bash does not hook the prompt via /etc/profile.d, so the redraw call is
+# appended to PROMPT_COMMAND in the system bashrc: it runs before every
+# interactive bash prompt, including after clear. The block also loads the
+# banner function from the profile.d script when it is not defined yet,
+# because /etc/profile sources /etc/bash.bashrc before /etc/profile.d/*.sh
+# and interactive non-login bash never reads /etc/profile at all.
+- name: Add environment banner redraw to the bash prompt
+  ansible.builtin.blockinfile:
+    backup: true
+    content: "{{ lookup('template', 'templates/env_banner/prompt.bash.j2') }}"
+    dest: /etc/bash.bashrc
+    marker_begin: '# BEGIN ANSIBLE MANAGED ENV STICKY BAR PROMPT'
+    marker_end: '# END ANSIBLE MANAGED ENV STICKY BAR PROMPT'
+    state: present
+  become: true
+  when: shells_env_banner_enabled | bool
+
+- name: Remove environment banner redraw from the bash prompt
+  ansible.builtin.blockinfile:
+    dest: /etc/bash.bashrc
+    marker_begin: '# BEGIN ANSIBLE MANAGED ENV STICKY BAR PROMPT'
+    marker_end: '# END ANSIBLE MANAGED ENV STICKY BAR PROMPT'
+    state: absent
+  become: true
+  when: not shells_env_banner_enabled | bool
+
 # ENV is read only by interactive POSIX sh shells (dash, ash); bash and zsh
 # ignore it, so the export does not affect their sessions.
 - name: Export ENV for interactive dash and ash sessions

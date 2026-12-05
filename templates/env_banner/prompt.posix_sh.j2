@@ -1,0 +1,17 @@
+# Redraw the environment banner before every interactive dash/ash prompt
+# (including after clear). dash and ash expand command substitutions inside
+# PS1 on every prompt render, so the call below runs before every prompt.
+# The function writes the bar escape sequences straight to the terminal and
+# the substitution result is empty, so nothing leaks into the prompt string;
+# the redirections are ordered so a missing terminal cannot produce error
+# noise. The env_banner_ps1_hooked guard keeps the PS1 wrapping idempotent
+# when the file is sourced again in the same session. The hook is installed
+# when the draw_env_bar function is defined; the [ -w /dev/tty ] check only
+# filters obviously unusable nodes and still passes without a controlling
+# terminal, in which case the redirection order (stderr to /dev/null first,
+# then stdout to /dev/tty) suppresses the "cannot create /dev/tty" error so
+# a tty-less interactive shell gets no spam in its prompt loop.
+if command -v draw_env_bar >/dev/null 2>&1 && [ -z "${env_banner_ps1_hooked:-}" ] && [ -w /dev/tty ]; then
+  env_banner_ps1_hooked=1
+  PS1='$(draw_env_bar 2>/dev/null >/dev/tty)'"$PS1"
+fi

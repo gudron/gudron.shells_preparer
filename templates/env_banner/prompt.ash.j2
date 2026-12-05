@@ -1,0 +1,5 @@
+# Environment banner prompt integration for ash. The mechanism is strict
+# POSIX sh and is shared with dash via the common fragment, so the rendered
+# code is identical for both shells; ash-specific adjustments, when needed,
+# belong to this per-shell template.
+{% include 'env_banner/prompt.posix_sh.j2' %}
