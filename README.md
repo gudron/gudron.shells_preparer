@@ -42,6 +42,28 @@ Role Variables
 
   Full example: [defaults/main.yml](defaults/main.yml).
 
+### Environment banner variables
+
+  * `shells_env_banner_enabled: bool`
+    Deploy the sticky environment banner mechanism (default: `false`).
+    When set to `false`, the role removes every banner artifact from the
+    system.
+
+  * `shells_env_name: string`
+    Environment name shown in the banner line (default: `"PRODUCTION"`).
+
+  * `shells_env_banner_bg_color: string`
+    ANSI background color code of the banner bar (default: `"41"`):
+    `41` — red, `42` — green, `43` — yellow.
+
+  * `shells_env_banner_text: string`
+    Banner line template (default:
+    ` [!] {{ shells_env_name }} SERVER | HOST: __HOSTNAME__ | IP: __IP__ | USER: __USER__ | SHELL: __SHELL__ `).
+    Jinja2 expressions (e.g. the `shells_env_name` reference) are rendered
+    on the Ansible controller, while the `__HOSTNAME__`, `__IP__`,
+    `__USER__` and `__SHELL__` placeholders are substituted with runtime
+    values on the target host by the deployed banner code.
+
 Supported shells
 ----------------
 
@@ -67,6 +89,91 @@ assigns the full path from the `shell` field as the user login shell.
 The role does not install any packages: the `fish` package is expected to
 be preinstalled and registered in `/etc/shells` (e.g. by the
 `gudron.shells` role). The `plugins` field is not supported for fish.
+
+Environment banner
+------------------
+
+The role can deploy a sticky environment banner: an informational bar
+pinned to the first terminal line that signals the environment (e.g.
+PRODUCTION) of the host. The bar is drawn with ANSI DECSTBM (scroll
+region) escape sequences, so it does not scroll away with the terminal
+output. The banner is redrawn before every interactive prompt — including
+after `clear` — and on terminal resize (SIGWINCH), and the scroll region
+is reset on shell exit so the terminal returns to normal scrolling.
+
+The feature is disabled by default; see the environment banner variables
+in the Role Variables section. Example `group_vars/production.yml`
+enabling a red PRODUCTION banner:
+
+```yaml
+shells_env_banner_enabled: true
+shells_env_name: "PRODUCTION"
+shells_env_banner_bg_color: "41"  # 41 - red, 43 - yellow, 42 - green
+```
+
+### Limitations
+
+  * The banner is drawn in interactive sessions only: the deployed POSIX
+    script starts with a `$-` interactive-session guard and the fish
+    integration is wrapped in `status is-interactive`, so non-interactive
+    protocols (scp, sftp, rsync, Ansible modules) are not affected and
+    their output stays free of escape sequences.
+  * Supported shells: bash, zsh, dash, ash (including Alpine/BusyBox at
+    the POSIX compatibility level) and fish.
+  * Supported OS families: Debian/Ubuntu are covered by the molecule test
+    matrix; RHEL/CentOS and Alpine are statically supported — the
+    mechanism is strict POSIX sh with BusyBox-compatible utilities, but
+    these families are not covered by the molecule test matrix.
+  * The dash/ash prompt hook draws the bar to `/dev/tty`; without an
+    attached terminal the banner is drawn only once, when the shell
+    starts.
+
+### fish specifics
+
+fish does not read `/etc/profile` or `/etc/profile.d/*.sh`, so the fish
+integration is rendered into the per-user `~/.config/fish/config.fish`
+(template [templates/fish.config.fish.j2](templates/fish.config.fish.j2))
+and applies to the users configured with the fish shell in `to_prepare`.
+The banner drawing function is implemented in native fish syntax and is
+registered as event handlers inside an `if status is-interactive` block:
+
+  * `function draw_env_bar --on-event fish_prompt` — redraws the banner
+    before every prompt, running alongside a user-defined `fish_prompt`
+    function without overriding it;
+  * `function draw_env_bar_on_winch --on-signal WINCH` — redraws the
+    banner on terminal resize;
+  * `function draw_env_bar_on_exit --on-event fish_exit` — resets the
+    scroll region on shell exit.
+
+### Implementation structure
+
+The banner setup is system-wide and lives in
+[tasks/prepare/env_banner.yml](tasks/prepare/env_banner.yml), included
+from [tasks/prepare.yml](tasks/prepare.yml) outside the per-shell loop:
+
+  * `/etc/profile.d/env-sticky-bar.sh` — the POSIX banner script sourced
+    by login shells (bash, zsh, dash, ash);
+  * a prompt redraw hook in `/etc/bash.bashrc` (block markers
+    `# BEGIN/END ANSIBLE MANAGED ENV STICKY BAR PROMPT`);
+  * an `export ENV="/etc/shinit"` block in `/etc/profile` (block markers
+    `# BEGIN/END ANSIBLE MANAGED ENV STICKY BAR`), so interactive
+    non-login dash/ash sessions source `/etc/shinit`;
+  * `/etc/shinit` — loads the banner function and hooks the prompt for
+    interactive non-login dash/ash sessions.
+
+When `shells_env_banner_enabled` is `false`, every artifact listed above
+is removed, rolling the system back.
+
+The banner templates follow the "one shell — one template file"
+convention under [templates/env_banner/](templates/env_banner/): the
+drawing mechanism is the shared POSIX fragment `draw_env_bar.sh.j2`
+included by the per-shell `banner.<shell>.j2` templates, and the prompt
+integration fragments are the per-shell `prompt.<shell>.j2` templates.
+The bash hook appends a wrapper to `PROMPT_COMMAND` in the system
+bashrc; the zsh hook appends the banner function to `precmd_functions`
+in the per-user `~/.config/zsh/main.sh`
+(template [templates/shellrc.main.j2](templates/shellrc.main.j2)); the
+dash/ash hook redraws the banner via a `PS1` command substitution.
 
 Instalation
 -----------
