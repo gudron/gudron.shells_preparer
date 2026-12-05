@@ -213,3 +213,208 @@
         that:
           - '"BANNER_SMOKE_OK" in env_banner_smoke.stdout'
           - '''\033[2;'' in env_banner_smoke.stdout'
+
+    - name: Read bash system rc file
+      ansible.builtin.slurp:
+        src: /etc/bash.bashrc
+      register: bash_bashrc_file
+
+    # The bashrc block must load the banner function from the profile.d
+    # script itself (on Debian/Ubuntu /etc/profile sources /etc/bash.bashrc
+    # before /etc/profile.d/*.sh, and non-login bash never reads
+    # /etc/profile) and register a dispatcher whose function-availability
+    # check runs at prompt time.
+    - name: Assert bash system rc file contains the banner prompt integration
+      vars:
+        bash_bashrc_text: '{{ bash_bashrc_file.content | b64decode }}'
+      ansible.builtin.assert:
+        fail_msg: '/etc/bash.bashrc does not contain the banner prompt integration'
+        that:
+          - '"# BEGIN ANSIBLE MANAGED ENV STICKY BAR PROMPT" in bash_bashrc_text'
+          - '"# END ANSIBLE MANAGED ENV STICKY BAR PROMPT" in bash_bashrc_text'
+          - '"PROMPT_COMMAND" in bash_bashrc_text'
+          - '"draw_env_bar" in bash_bashrc_text'
+          - '''. /etc/profile.d/env-sticky-bar.sh'' in bash_bashrc_text'
+          - '"__env_banner_prompt" in bash_bashrc_text'
+
+    - name: Validate bash system rc file syntax with bash
+      ansible.builtin.command:
+        cmd: bash -n /etc/bash.bashrc
+      changed_when: false
+      failed_when: bash_bashrc_syntax.rc != 0
+      register: bash_bashrc_syntax
+
+    # bash is started as an interactive non-login shell so it sources only
+    # /etc/bash.bashrc (never /etc/profile); the bashrc block must load the
+    # banner function from the profile.d script itself, so the captured
+    # output must contain the DECSTBM sequence of the banner.
+    - name: Run interactive bash non-login session smoke check
+      ansible.builtin.command:
+        cmd: bash -ic 'echo BANNER_NONLOGIN_SMOKE_OK'
+      changed_when: false
+      environment:
+        TERM: xterm
+      register: env_banner_bash_nonlogin_smoke
+
+    - name: Assert interactive bash non-login session draws the banner
+      ansible.builtin.assert:
+        fail_msg: 'interactive bash non-login session did not draw the environment banner'
+        that:
+          - '"BANNER_NONLOGIN_SMOKE_OK" in env_banner_bash_nonlogin_smoke.stdout'
+          - '''\033[2;'' in env_banner_bash_nonlogin_smoke.stdout'
+
+    # Re-sourcing the bashrc must not add duplicate entries to
+    # PROMPT_COMMAND, so the dispatcher name printed by the command must
+    # occur exactly once in the captured output (the banner draw output
+    # itself does not contain the dispatcher name).
+    - name: Run bash prompt hook deduplication smoke check
+      ansible.builtin.command:
+        cmd: bash -ic 'source /etc/bash.bashrc; printf "%s\n" "${PROMPT_COMMAND[*]}"'
+      changed_when: false
+      environment:
+        TERM: xterm
+      register: env_banner_bash_dedup_smoke
+
+    - name: Assert bash prompt hook is registered exactly once
+      ansible.builtin.assert:
+        fail_msg: 'bash prompt hook is registered more than once in PROMPT_COMMAND'
+        that:
+          - "env_banner_bash_dedup_smoke.stdout.count('__env_banner_prompt') == 1"
+
+    # The zsh fragment must load the banner function from the profile.d
+    # script itself (Debian/Ubuntu zsh never sources /etc/profile) before
+    # registering the precmd hook.
+    - name: Assert zsh main.sh contains the banner prompt integration
+      vars:
+        zsh_main_settings_text: '{{ zsh_main_settings.content | b64decode }}'
+      ansible.builtin.assert:
+        fail_msg: 'zsh main.sh does not contain the banner prompt integration'
+        that:
+          - '"precmd_functions+=(draw_env_bar)" in zsh_main_settings_text'
+          - '"(( $+functions[draw_env_bar] ))" in zsh_main_settings_text'
+          - '"source /etc/profile.d/env-sticky-bar.sh" in zsh_main_settings_text'
+
+    - name: Validate zsh main.sh syntax with zsh
+      ansible.builtin.command:
+        cmd: zsh -n /home/testuser/.config/zsh/main.sh
+      changed_when: false
+      failed_when: zsh_main_syntax.rc != 0
+      register: zsh_main_syntax
+
+    # zsh is started as an interactive shell as the zsh test user; the
+    # integration fragment in main.sh must load the banner function from
+    # the profile.d script itself, so the captured output must contain the
+    # DECSTBM sequence of the banner.
+    - name: Run interactive zsh session smoke check
+      ansible.builtin.command:
+        cmd: zsh -ic 'echo ZSH_SMOKE_OK'
+      become: true
+      become_user: testuser
+      changed_when: false
+      environment:
+        HOME: /home/testuser
+        TERM: xterm
+      register: env_banner_zsh_smoke
+
+    - name: Assert interactive zsh session draws the banner
+      ansible.builtin.assert:
+        fail_msg: 'interactive zsh session did not draw the environment banner'
+        that:
+          - '"ZSH_SMOKE_OK" in env_banner_zsh_smoke.stdout'
+          - '''\033[2;'' in env_banner_zsh_smoke.stdout'
+
+    # Re-sourcing the zsh configuration must not add duplicate entries to
+    # precmd_functions, so the hook name printed by the command must occur
+    # exactly once in the captured output.
+    - name: Run zsh prompt hook deduplication smoke check
+      ansible.builtin.command:
+        cmd: zsh -ic 'source ~/.zshrc; print -l -- $precmd_functions'
+      become: true
+      become_user: testuser
+      changed_when: false
+      environment:
+        HOME: /home/testuser
+        TERM: xterm
+      register: env_banner_zsh_dedup_smoke
+
+    - name: Assert zsh prompt hook is registered exactly once
+      ansible.builtin.assert:
+        fail_msg: 'zsh prompt hook is registered more than once in precmd_functions'
+        that:
+          - "env_banner_zsh_dedup_smoke.stdout.count('draw_env_bar') == 1"
+
+    - name: Read shinit file
+      ansible.builtin.slurp:
+        src: /etc/shinit
+      register: shinit_content
+
+    - name: Assert shinit file contains the banner prompt integration
+      vars:
+        shinit_text: '{{ shinit_content.content | b64decode }}'
+      ansible.builtin.assert:
+        fail_msg: 'shinit file does not contain the banner prompt integration'
+        that:
+          - '"draw_env_bar" in shinit_text'
+          - '"env_banner_ps1_hooked" in shinit_text'
+          - '"PS1" in shinit_text'
+
+    - name: Validate shinit file syntax with dash
+      ansible.builtin.command:
+        cmd: dash -n /etc/shinit
+      changed_when: false
+      failed_when: shinit_dash_syntax.rc != 0
+      register: shinit_dash_syntax
+
+    - name: Assert fish config.fish contains the banner prompt integration
+      vars:
+        fish_config_settings_text: '{{ fish_config_settings.content | b64decode }}'
+      ansible.builtin.assert:
+        fail_msg: 'fish config.fish does not contain the banner prompt integration'
+        that:
+          - '"function draw_env_bar --on-event fish_prompt" in fish_config_settings_text'
+          - '"status is-interactive" in fish_config_settings_text'
+
+    - name: Validate fish config syntax
+      ansible.builtin.command:
+        cmd: fish -n /home/fishtestuser/.config/fish/config.fish
+      changed_when: false
+      failed_when: fish_config_syntax.rc != 0
+      register: fish_config_syntax
+
+    # dash is started as an interactive shell so it sources the file pointed
+    # to by ENV; the banner script draws once at source time, so the captured
+    # output must contain the DECSTBM sequence even without a tty.
+    - name: Run interactive dash session smoke check
+      ansible.builtin.command:
+        cmd: dash -i -c 'echo DASH_SMOKE_OK'
+      changed_when: false
+      environment:
+        ENV: /etc/shinit
+        TERM: xterm
+      register: env_banner_dash_smoke
+
+    - name: Assert interactive dash session draws the banner
+      ansible.builtin.assert:
+        fail_msg: 'interactive dash session did not draw the environment banner'
+        that:
+          - '"DASH_SMOKE_OK" in env_banner_dash_smoke.stdout'
+          - '''\033[2;'' in env_banner_dash_smoke.stdout'
+
+    # fish only displays prompts on a real terminal, so the session is run
+    # under script(1) to provide a pty; the fish_prompt event handler draws
+    # the banner before every prompt and its output is captured from the
+    # terminal stream. HOME points fish to the test user config.
+    - name: Run interactive fish session smoke check
+      ansible.builtin.command:
+        cmd: sh -c "printf 'true\nexit\n' | script -qec fish /dev/null"
+      changed_when: false
+      environment:
+        HOME: /home/fishtestuser
+        TERM: xterm
+      register: env_banner_fish_smoke
+
+    - name: Assert interactive fish session draws the banner
+      ansible.builtin.assert:
+        fail_msg: 'interactive fish session did not draw the environment banner'
+        that:
+          - '''\033[2;'' in env_banner_fish_smoke.stdout'
